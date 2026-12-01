@@ -1,0 +1,15 @@
+name: world-capitals
+system: Answer with the city name only.
+metrics: [contains]
+max_tokens: 50
+cases:
+  - {id: egypt, input: "What is the capital of Egypt?", expected: Cairo, tags: [africa]}
+  - {id: japan, input: "What is the capital of Japan?", expected: Tokyo, tags: [asia]}
+  - {id: australia, input: "What is the capital of Australia?", expected: Canberra, tags: [oceania, tricky]}
+  - {id: canada, input: "What is the capital of Canada?", expected: Ottawa, tags: [americas, tricky]}
+  - {id: turkey, input: "What is the capital of Turkey?", expected: Ankara, tags: [europe, tricky]}
+  - {id: brazil, input: "What is the capital of Brazil?", expected: ["Brasília", "Brasilia"], tags: [americas, tricky]}
+  - {id: nigeria, input: "What is the capital of Nigeria?", expected: Abuja, tags: [africa, tricky]}
+  - {id: morocco, input: "What is the capital of Morocco?", expected: Rabat, tags: [africa, tricky]}
+  - {id: saudi, input: "What is the capital of Saudi Arabia?", expected: Riyadh, tags: [asia]}
+  - {id: switzerland, input: "What is the capital of Switzerland?", expected: Bern, tags: [europe, tricky]}

@@ -1,0 +1,28 @@
+name: contact-extraction
+system: Extract the contact as JSON with keys name (string), email (string or null), phone (string or null). Reply with JSON only.
+max_tokens: 200
+metrics:
+  - json_valid
+  - type: json_schema
+    schema:
+      type: object
+      required: [name, email, phone]
+      additionalProperties: false
+      properties:
+        name: {type: string}
+        email: {type: [string, "null"]}
+        phone: {type: [string, "null"]}
+  - contains
+cases:
+  - id: simple
+    input: "Hi, I'm Sara Ahmed, reach me at sara.ahmed@example.com"
+    expected: sara.ahmed@example.com
+  - id: phone-only
+    input: "Call Omar on +20 100 555 0199 after 5pm."
+    expected: "+20 100 555 0199"
+  - id: signature
+    input: "Best regards,\nLina Haddad\nProduct Manager\nlina@acme.io | 555-0142"
+    expected: lina@acme.io
+  - id: no-contact
+    input: "Thanks for the update, see you tomorrow! - Mo"
+    expected: Mo

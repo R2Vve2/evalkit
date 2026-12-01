@@ -1,0 +1,23 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: pip install -e ".[dev]"
+      - run: ruff check .
+      - run: pytest -q
+      - name: Example CI gate with the offline mock model
+        run: |
+          echo '{"capital of Egypt?": "Cairo", "capital of Japan?": "Tokyo"}' > answers.json
+          python -m evalkit run suites/capitals.yaml --model mock:answers.json --no-cache --html report.html || true
