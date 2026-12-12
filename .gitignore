@@ -8,3 +8,5 @@ runs/
 .evalkit_cache.sqlite
 *.html
 !examples/*.html
+build/
+dist/
