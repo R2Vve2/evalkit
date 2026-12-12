@@ -4,6 +4,14 @@ from __future__ import annotations
 
 import html
 import json
+import math
+
+
+def _latency(s: dict) -> str:
+    if math.isnan(s['latency_p50_s']):
+        return f"all {s['n']} answers served from cache"
+    cached = f" ({s['cached']} cached)" if s.get('cached') else ""
+    return f"p50 {s['latency_p50_s']:.2f}s, p95 {s['latency_p95_s']:.2f}s{cached}"
 
 
 def markdown_summary(run: dict) -> str:
@@ -12,8 +20,13 @@ def markdown_summary(run: dict) -> str:
     lines = [f"### {run['suite']} on `{run['model']}`", "",
              f"- **Pass rate:** {s['pass_rate']:.1%} (95% CI {lo:.1%} to {hi:.1%}, n={s['n']})",
              f"- **Mean score:** {s['mean_score']:.3f} | errors: {s['errors']}",
-             f"- **Latency:** p50 {s['latency_p50_s']:.2f}s, p95 {s['latency_p95_s']:.2f}s",
+             f"- **Latency:** {_latency(s)}",
              f"- **Tokens:** {s['input_tokens']:,} in / {s['output_tokens']:,} out", ""]
+    if s.get("judge_errors"):
+        lines += [f"> **Warning:** the judge failed to grade {s['judge_errors']} answer(s) "
+                  "(no reply or no valid JSON). "
+                  "Those cases count as failures, so the pass rate understates the model: "
+                  "use a stronger judge or check the judge's replies in the report.", ""]
     if s["metrics"]:
         lines += ["| Metric | Mean |", "|---|---|"] + [f"| {k} | {v:.3f} |" for k, v in s["metrics"].items()]
     failed = [r for r in run["cases"] if not r["passed"]]
@@ -50,6 +63,9 @@ def html_report(run: dict) -> str:
                     f"<td><pre>{esc(r['output'] or (r['error'] or ''))}</pre></td><td>{expected}</td>"
                     f"<td>{mets}</td><td>{r['latency_s']:.2f}s</td></tr>")
     lo, hi = s["pass_rate_ci95"]
+    p50 = "cached" if math.isnan(s["latency_p50_s"]) else f"{s['latency_p50_s']:.2f}s"
+    judge_card = (f'<div class="card"><b class="bad">{s["judge_errors"]}</b><span>judge failures</span></div>'
+                  if s.get("judge_errors") else "")
     metric_cards = "".join(f'<div class="card"><b>{v:.3f}</b><span>{esc(k)}</span></div>'
                            for k, v in s["metrics"].items())
     return f"""<!doctype html><html><head><meta charset="utf-8"><title>{esc(run['suite'])} eval</title>
@@ -68,6 +84,6 @@ pre{{white-space:pre-wrap;margin:0;max-width:420px}} .ok{{color:#0a7d32;font-wei
 {f" · judge <code>{esc(run['judge'])}</code>" if run.get('judge') else ""} · {esc(run['created'])}</div>
 <div class="cards"><div class="card"><b>{s['pass_rate']:.1%}</b><span>pass rate (95% CI {lo:.0%}–{hi:.0%})</span></div>
 <div class="card"><b>{s['n']}</b><span>cases</span></div><div class="card"><b>{s['errors']}</b><span>errors</span></div>
-<div class="card"><b>{s['latency_p50_s']:.2f}s</b><span>p50 latency</span></div>{metric_cards}</div>
+<div class="card"><b>{p50}</b><span>p50 latency</span></div>{judge_card}{metric_cards}</div>
 <table><tr><th></th><th>id</th><th>input</th><th>output</th><th>expected</th><th>metrics</th><th>latency</th></tr>
 {''.join(rows)}</table></body></html>"""

@@ -110,8 +110,10 @@ def summarize(rows: list[dict]) -> dict:
     for r in rows:
         for t in r["tags"]:
             per_tag.setdefault(t, []).append(1.0 if r["passed"] else 0.0)
+    judge_errors = sum(1 for r in rows for m in r["metrics"] if m.get("judge_error"))
     return {"n": len(rows), "pass_rate": mean(passes), "pass_rate_ci95": bootstrap_ci(passes),
             "mean_score": mean(scores), "errors": sum(1 for r in rows if r["error"]),
+            "judge_errors": judge_errors, "cached": sum(1 for r in rows if r["cached"]),
             "metrics": {k: round(mean(v), 4) for k, v in per_metric.items()},
             "tags": {k: round(mean(v), 4) for k, v in per_tag.items()},
             "latency_p50_s": percentile(lat, 0.5), "latency_p95_s": percentile(lat, 0.95),

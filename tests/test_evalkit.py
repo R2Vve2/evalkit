@@ -15,7 +15,7 @@ from evalkit.metrics import (
     token_f1,
 )
 from evalkit.providers import CachedProvider, MockProvider, Request, get_provider
-from evalkit.report import html_report
+from evalkit.report import html_report, markdown_summary
 from evalkit.runner import compare_runs, load_suite, run_suite
 from evalkit.stats import bootstrap_ci, mcnemar, paired_bootstrap, percentile
 
@@ -147,3 +147,26 @@ def test_cli_run_gate_and_compare(tmp_path, capsys):
     capsys.readouterr()
     main(["compare", str(runs[0]), str(runs[-1])])
     assert "McNemar" in capsys.readouterr().out
+
+
+def test_judge_failures_are_reported_not_hidden(tmp_path):
+    """A judge that cannot produce JSON must not look like a model that answers badly."""
+    suite = load_suite(SUITES / "support_quality.yaml")
+    run = run_suite(suite, MockProvider(default="Sorry about that, contact billing."),
+                    judge=MockProvider(default="Looks fine to me"))
+    s = run["summary"]
+    assert s["judge_errors"] == 3 and s["pass_rate"] == 0.0
+    assert all(m["judge_error"] for r in run["cases"] for m in r["metrics"] if m["name"] == "llm_judge")
+    assert "judge failed to grade 3" in markdown_summary(run)
+    assert "judge failures" in html_report(run)
+
+
+def test_fully_cached_rerun_reports_cache_not_nan(tmp_path):
+    suite = load_suite(SUITES / "capitals.yaml")
+    provider = CachedProvider(capitals_model(), tmp_path / "c.sqlite")
+    run_suite(suite, provider)
+    again = run_suite(suite, provider)
+    assert again["summary"]["cached"] == 10
+    text = markdown_summary(again)
+    assert "all 10 answers served from cache" in text and "nan" not in text.lower()
+    assert "nan" not in html_report(again).lower()

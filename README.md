@@ -34,6 +34,20 @@ $ evalkit compare runs/<v1>.json runs/<v2>.json
 
 A 30-point jump looks decisive, but with 10 questions and 3 discordant cases the exact test says it could be luck (p = 0.25): you need a bigger suite before claiming v2 is better. That is the point of this tool. The generated HTML report is in [`examples/report_v1.html`](examples/report_v1.html).
 
+## Tried on a real model
+
+`HuggingFaceTB/SmolLM2-135M-Instruct` running on a laptop CPU behind a local OpenAI-compatible endpoint (the same API Ollama, vLLM and LM Studio expose), via `--model openai-compat:smol@http://127.0.0.1:8040/v1`:
+
+| Suite | Pass rate | What the 135M model got wrong |
+|---|---|---|
+| capitals | 70% (95% CI 40% to 100%) | Istanbul for Turkey, Rio de Janeiro for Brazil, Geneva for Switzerland: the famous city instead of the capital |
+| capitals, new system prompt ("the capital is often NOT the largest city") | 90% | Geneva |
+| contact-extraction (JSON) | 25% | replied in prose to 3 of 4 messages; the one JSON reply passed the schema |
+
+The prompt change fixed Turkey and Brazil and broke nothing, yet `evalkit compare` reports **no significant difference** (McNemar p = 0.50): 2 discordant cases out of 10 is not evidence. The model also ignored "answer with the city name only" ("The capital of Egypt is Cairo."), which is why the suite scores with `contains` rather than `exact_match`.
+
+Using the same 135M model as the **judge** produced no parseable verdicts. The summary now says so explicitly ("the judge failed to grade 3 answer(s)") instead of letting a broken judge look like a 0% model. A re-run of an unchanged suite is answered entirely from the cache (under a second instead of 12 s).
+
 ## Writing a suite
 
 ```yaml
@@ -95,9 +109,9 @@ Responses are cached in SQLite (keyed by model + prompt + settings), so re-runni
 
 ## Tests
 
-`pytest -q`: 11 tests covering every metric, judge parsing failures, position-bias cancellation with a deliberately biased judge, bootstrap/McNemar/percentile maths, concurrent suite runs with per-tag summaries, fix/regression detection, the cache, provider specs, JSON-schema failures on a missing key, and the CLI gate exit codes. All offline with the mock provider.
+`pytest -q`: 13 tests covering every metric, judge parsing failures, position-bias cancellation with a deliberately biased judge, judge failures reported separately from bad answers, fully cached re-runs, bootstrap/McNemar/percentile maths, concurrent suite runs with per-tag summaries, fix/regression detection, the cache, provider specs, JSON-schema failures on a missing key, and the CLI gate exit codes. All offline with the mock provider.
 
-The Claude and Ollama providers were not exercised by the test suite (no API key or local model on the build machine); they use the official Anthropic SDK and the standard chat-completions endpoint respectively.
+The OpenAI-compatible provider (used for Ollama, vLLM and LM Studio) was exercised against a real local model as shown above. The Claude provider uses the official Anthropic SDK but was not run against the API (no key on the build machine).
 
 ## License
 

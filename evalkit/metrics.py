@@ -23,6 +23,7 @@ class MetricResult:
     score: float
     passed: bool
     detail: str = ""
+    judge_error: bool = False  # the judge itself failed; the answer was not really graded
 
 
 def normalize(s: str) -> str:
@@ -144,7 +145,7 @@ Reply with JSON only: {"reasoning": "<one or two sentences>", "score": <integer 
 def llm_judge(output: str, judge: Provider | None = None, rubric: str = "", input: str = "",
               expected=None, threshold: int = 4, **_) -> MetricResult:
     if judge is None:
-        return MetricResult("llm_judge", 0.0, False, "no judge model configured")
+        return MetricResult("llm_judge", 0.0, False, "no judge model configured", judge_error=True)
     ref = f"\nREFERENCE ANSWER (for guidance):\n{expected}\n" if expected else ""
     prompt = f"RUBRIC:\n{rubric}\n\nQUESTION:\n{input}\n{ref}\nRESPONSE:\n{output}"
     c = judge.complete(Request(prompt=prompt, system=JUDGE_SYSTEM, max_tokens=400))
@@ -154,7 +155,8 @@ def llm_judge(output: str, judge: Provider | None = None, rubric: str = "", inpu
         if not 1 <= score <= 5:
             raise ValueError
     except (json.JSONDecodeError, ValueError, KeyError, TypeError):
-        return MetricResult("llm_judge", 0.0, False, f"unparseable judge reply: {c.text[:100]!r}")
+        detail = f"judge error: {c.error}" if c.error else f"unparseable judge reply: {c.text[:100]!r}"
+        return MetricResult("llm_judge", 0.0, False, detail, judge_error=True)
     return MetricResult("llm_judge", (score - 1) / 4, score >= threshold,
                         f"{score}/5: {data.get('reasoning', '')}"[:300])
 
